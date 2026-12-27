@@ -20,12 +20,15 @@ type ThreeJSData = {
     viewer: 'threejs';
 };
 export type Viewer = 'threejs' | 'modelviewer';
+export type ViewerStyle = Partial<CSSStyleDeclaration> & {
+    [variable: `--${string}`]: string;
+};
 export type Media3DConfig = Partial<Media3DLocalConfig>;
 export type Media3DLocalConfig<Attributes = {}> = {
-    /** Custom styles for 3D viewer element
-     * @example { width: '100%', height: '400px', borderRadius: '8px' }
+    /** Custom styles for 3D viewer element, including CSS variables
+     * @example { width: '100%', height: '400px', borderRadius: '8px', '--poster-color': '#eee' }
      */
-    viewerStyle?: Partial<CSSStyleDeclaration>;
+    viewerStyle?: ViewerStyle;
     /**
      * Allowed 3d model extensions, without dot. Their respective extra asset extensions will be automatically detected and allowed.
      * Supported: glb, gltf, obj, fbx, stl, 3mf and usdz (experimental). All except glb and gltf are displayed with threejs.
@@ -145,7 +148,6 @@ export default class Editorjs360MediaBlock implements BlockTool {
     static get toolbox(): ToolboxConfig;
     save(block: HTMLElement): Media3DData;
     render(): HTMLElement | Promise<HTMLElement>;
-    private get EditorCSS();
     private get CSS();
     renderSettings(): MenuConfig;
     validate(blockData: Media3DData): boolean;
@@ -168,6 +170,7 @@ export default class Editorjs360MediaBlock implements BlockTool {
     /** Without the library <model-viewer> is an unknown element, which displays nothing */
     private warnIfModelViewerIsMissing;
     private drawThreejsViewer;
+    private applyViewerStyle;
     private applyAttributes;
     private handleViewerError;
     private drawErrorElement;

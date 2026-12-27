@@ -224,6 +224,53 @@ The `otherAttributes` returned by `uploadFiles` are saved with the block and add
 - Use `autoplay: true` to play the animation of a model
 - For ModelViewer, other common attributes are `poster` (preview image) and `ios-src` (USDZ for AR Quick Look). See the [ModelViewer docs](https://modelviewer.dev/docs/)
 - Event handler attributes (`onclick`, `onload`, ...) are ignored
+- `class` and `style` are added to those of the viewer, `style` takes priority over `viewerStyle`
+
+### Styling
+
+The block uses the shared [Editor.js styles](https://editorjs.io/styles/), so if you customize `.cdx-block`, `.cdx-button` or `.cdx-input` for your editor, the block follows.
+
+Two config options change the design of this block only:
+
+- `viewerStyle`: inline styles for the viewer element, including CSS variables such as `'--poster-color'`. The default size is `100%` by `400px`
+- `customLoaderElement`: replaces the upload loader
+
+Everything else can be styled with CSS:
+
+| Class | Element |
+|-------|---------|
+| `cdx-3d-media` | Block wrapper, also a `cdx-block` |
+| `cdx-3d-media-upload-buttons` | Container of the upload buttons |
+| `cdx-3d-media-upload-button` | Upload button, also a `cdx-button` |
+| `cdx-3d-media-cancel-button` | Button to cancel replacing the model |
+| `cdx-3d-media-loader` | Loader |
+| `cdx-3d-media-modelviewer` | ModelViewer viewer |
+| `cdx-3d-media-threejs` | ThreeJS viewer |
+| `cdx-3d-media-caption` | Caption, also a `cdx-input` |
+| `cdx-3d-media-download` | Download button, also a `cdx-button` |
+| `cdx-3d-media-hidden-viewer` | Placeholder of a hidden viewer, also a `cdx-button` |
+| `cdx-3d-media-error` | Error message |
+
+The default styles are added to the page by the script, usually after your own. Start your selectors with `.codex-editor` so that they take priority:
+
+```css
+.codex-editor .cdx-3d-media-upload-button {
+  background: #1f2937;
+  color: #f9fafb;
+}
+
+/* Loader colors */
+.codex-editor .cdx-3d-media-loader {
+  --bg-color: #374151;
+  --front-color: #60a5fa;
+}
+
+/* Size and ModelViewer variables, see https://modelviewer.dev/docs/ */
+.codex-editor .cdx-3d-media-modelviewer {
+  height: 500px;
+  --poster-color: #1f2937;
+}
+```
 
 ### File Upload
 
@@ -293,7 +340,7 @@ When `autoOpenFilePicker` is `true` (default):
 
 The block fully supports EditorJS read-only mode:
 
-- Captions become non-editable
+- Captions become non-editable, and empty ones are not displayed
 - Upload button is hidden
 - Shows "No 3D model provided" message if no data exists
 
@@ -305,7 +352,7 @@ The block fully supports EditorJS read-only mode:
 | `formatsAllowed` | Array of allowed 3D file format extensions | `string[]` | `['glb']` |
 | `enableCaption` | Enable caption input below the 3D viewer | `boolean` | `true` |
 | `autoOpenFilePicker` | Automatically open file picker on first render when empty | `boolean` | `true` |
-| `viewerStyle` | Custom CSS styles for the 3D viewer element | `Partial<CSSStyleDeclaration>` | `undefined` |
+| `viewerStyle` | Inline styles for the 3D viewer element, see [Styling](#styling) | `ViewerStyle` (CSS properties and `--*` variables) | `undefined` |
 | `uploadFiles` | Function to handle file upload to your server | `(mainFile: File, secondaryFiles: File[]) => Promise<{mainFile: FileUrl, viewer?: Viewer, secondaryFiles?: FileUrl[], otherAttributes?: Record<string, any>}>` | `undefined` |
 | `validateFile` | Function to validate file before upload | `(file: File) => boolean \| string` | `undefined` |
 | `customLoaderElement` | Custom HTML element to show during upload | `(file: File) => HTMLElement` | `undefined` |

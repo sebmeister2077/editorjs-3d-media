@@ -1,5 +1,4 @@
 .cdx-3d-media {
-    padding-block: 10px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -16,38 +15,54 @@
     gap: 10px;
 }
 
-.cdx-3d-media-cancel-button {
+.cdx-3d-media-upload-button,
+.cdx-3d-media-hidden-viewer,
+.cdx-3d-media-download,
+.cdx-3d-media-cancel-button,
+.cdx-3d-media-error {
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 0 10px;
-    color: #707684;
-    cursor: pointer;
+    gap: 6px;
 }
 
 .cdx-3d-media-upload-button {
     flex: 1;
     white-space: nowrap;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 13px;
-    border-radius: 3px;
-    border: 1px solid rgba(201, 201, 204, .48);
-    font-size: 14.9px;
-    background: #fff;
-    -webkit-box-shadow: 0 2px 2px 0 rgba(18, 30, 57, .04);
-    box-shadow: 0 2px 2px #121e390a;
+}
+
+/* Editor.js spaces button icons with margins, these buttons use gap. Must win regardless of which styles load first */
+.cdx-3d-media .cdx-3d-media-upload-button svg,
+.cdx-3d-media .cdx-3d-media-hidden-viewer svg,
+.cdx-3d-media .cdx-3d-media-download svg {
+    margin: 0;
+}
+
+/* Editor.js adds a stroke to all icons, but these are filled */
+.cdx-3d-media .cdx-3d-media-icon path {
+    stroke: none;
+}
+
+.cdx-3d-media-cancel-button {
+    padding: 0 10px;
     color: #707684;
-    text-align: center;
     cursor: pointer;
-    gap: 6px;
+}
+
+.cdx-3d-media-download {
+    position: absolute;
+    top: calc(.4em + 10px);
+    inset-inline-end: 10px;
+}
+
+.cdx-3d-media-modelviewer,
+.cdx-3d-media-threejs {
+    width: 100%;
+    height: 400px;
 }
 
 .cdx-3d-media-threejs {
     display: flex;
-    width: 100%;
-    height: 400px;
     overflow: hidden;
 }
 
@@ -57,12 +72,7 @@
     height: 100%;
 }
 
-.cdx-3d-media-hidden-viewer,
 .cdx-3d-media-error {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 6px;
     padding: 13px;
     border-radius: 3px;
     border: 1px dashed rgba(201, 201, 204, .9);
@@ -70,46 +80,27 @@
     color: #707684;
 }
 
-.cdx-3d-media-hidden-viewer {
-    cursor: pointer;
-}
-
-.cdx-3d-media-upload-button svg.upload {
-    color: transparent;
-}
-
-
 .cdx-3d-media-loader {
     width: 50px;
     height: 50px;
     border-radius: 50%;
-    background-size: cover;
     margin: auto;
     position: relative;
     background-color: var(--bg-color, #cdd1e0);
-    background-position: center center;
 }
-
 
 .cdx-3d-media-loader::after {
     content: "";
     position: absolute;
     z-index: 3;
-    width: 60px;
-    height: 60px;
+    inset: -5px;
     border-radius: 50%;
     border: 2px solid var(--bg-color, #cdd1e0);
     border-top-color: var(--front-color, #388ae5);
-    left: 50%;
-    top: 50%;
-    margin-top: -30px;
-    margin-left: -30px;
-    animation: image-preloader-spin 2s infinite cubic-bezier(0.62, 0.06, 0.18, 0.76);
-    box-sizing: border-box;
-    -webkit-animation: image-preloader-spin 2s infinite cubic-bezier(0.62, 0.06, 0.18, 0.76);
+    animation: cdx-3d-media-spin 2s infinite cubic-bezier(0.62, 0.06, 0.18, 0.76);
 }
 
-@keyframes image-preloader-spin {
+@keyframes cdx-3d-media-spin {
     from {
         transform: rotate(0deg);
     }
@@ -117,125 +108,4 @@
     to {
         transform: rotate(360deg);
     }
-}
-
-.cdx-3d-media-caption {
-    border: 1px solid rgba(201, 201, 204, .48);
-    -webkit-box-shadow: inset 0 1px 2px 0 rgba(35, 44, 72, .06);
-    box-shadow: inset 0 1px 2px #232c480f;
-    border-radius: 3px;
-    padding: 10px 12px;
-    outline: none;
-    width: 100%;
-    min-height: 40px;
-    -webkit-box-sizing: border-box;
-    box-sizing: border-box;
-}
-
-.cdx-3d-media-caption:empty::after {
-    display: none;
-}
-
-.cdx-3d-media-caption[contenteditable="true"]:empty::before {
-    content: attr(data-placeholder);
-    color: #a9abb4;
-    pointer-events: none;
-    display: block;
-}
-
-a.cdx-3d-media-download {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 10px;
-    border-radius: 6px;
-    border: 1px solid rgba(201, 201, 204, .48);
-    background: hsla(0, 0%, 100%, .8);
-    -webkit-box-shadow: 0 2px 2px 0 rgba(18, 30, 57, .04);
-    box-shadow: 0 2px 2px #121e390a;
-    color: transparent;
-    cursor: pointer;
-    position: absolute;
-    top: 16px;
-    right: 10px;
-    text-decoration: none;
-    -webkit-border-radius: 6px;
-    -moz-border-radius: 6px;
-    -ms-border-radius: 6px;
-    -o-border-radius: 6px;
-}
-
-
-.cdx-3d-media-threejs-uploader-wrapper {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 20px;
-}
-
-.cdx-3d-media-threejs-upload-button {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 8px 14px;
-    min-height: 54px;
-    border-radius: 3px;
-    border: 1px solid rgba(201, 201, 204, .48);
-    font-size: 14.9px;
-    background: #fff;
-    -webkit-box-shadow: 0 2px 2px 0 rgba(18, 30, 57, .04);
-    box-shadow: 0 2px 2px #121e390a;
-    color: #707684;
-    text-align: center;
-    cursor: pointer;
-    gap: 8px;
-    -webkit-border-radius: 3px;
-    -moz-border-radius: 3px;
-    -ms-border-radius: 3px;
-    -o-border-radius: 3px;
-}
-
-.cdx-3d-media-threejs-upload-button svg {
-    color: black;
-}
-
-.cdx-3d-media-threejs-upload-button svg.upload {
-    color: transparent;
-}
-
-.cdx-3d-media-threejs-confirm-ignore-optional-button {
-    padding: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    background-color: transparent;
-    outline: none;
-    cursor: pointer;
-    border-radius: 50%;
-    -webkit-border-radius: 50%;
-    -moz-border-radius: 50%;
-    -ms-border-radius: 50%;
-    -o-border-radius: 50%;
-    transition: background-color 0.3s ease;
-    -webkit-transition: background-color 0.3s ease;
-    -moz-transition: background-color 0.3s ease;
-    -ms-transition: background-color 0.3s ease;
-    -o-transition: background-color 0.3s ease;
-}
-
-.cdx-3d-media-threejs-confirm-ignore-optional-button svg {
-    transition: color 0.3s ease;
-    -webkit-transition: color 0.3s ease;
-    -moz-transition: color 0.3s ease;
-    -ms-transition: color 0.3s ease;
-    -o-transition: color 0.3s ease;
-}
-
-.cdx-3d-media-threejs-confirm-ignore-optional-button:hover {
-    background-color: #f0f0f0;
-}
-
-.cdx-3d-media-threejs-confirm-ignore-optional-button:hover svg {
-    fill: #ff0000;
 }

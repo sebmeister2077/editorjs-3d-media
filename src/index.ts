@@ -27,12 +27,14 @@ type ThreeJSData = {
 
 export type Viewer = 'threejs' | 'modelviewer';
 
+export type ViewerStyle = Partial<CSSStyleDeclaration> & { [variable: `--${string}`]: string };
+
 export type Media3DConfig = Partial<Media3DLocalConfig>;
 export type Media3DLocalConfig<Attributes = {}> = {
-    /** Custom styles for 3D viewer element
-     * @example { width: '100%', height: '400px', borderRadius: '8px' }
+    /** Custom styles for 3D viewer element, including CSS variables
+     * @example { width: '100%', height: '400px', borderRadius: '8px', '--poster-color': '#eee' }
      */
-    viewerStyle?: Partial<CSSStyleDeclaration>;
+    viewerStyle?: ViewerStyle;
     /**
      * Allowed 3d model extensions, without dot. Their respective extra asset extensions will be automatically detected and allowed.
      * Supported: glb, gltf, obj, fbx, stl, 3mf and usdz (experimental). All except glb and gltf are displayed with threejs.
@@ -169,7 +171,7 @@ export default class Editorjs360MediaBlock implements BlockTool {
         this.isViewerHidden = !readOnly && Boolean(this.config.hideViewerInEditMode);
 
         this.wrapperElement = document.createElement('div');
-        this.wrapperElement.classList.add(this.CSS.wrapper);
+        this.wrapperElement.classList.add(this.api.styles.block, this.CSS.wrapper);
     }
 
     public static get isReadOnlySupported() {
@@ -229,7 +231,7 @@ export default class Editorjs360MediaBlock implements BlockTool {
         }
 
         const children: HTMLElement[] = [this.isViewerHidden ? this.drawHiddenViewerPlaceholder() : this.drawViewer(data)];
-        if (this.config.enableCaption) {
+        if (this.config.enableCaption && (!this.readOnly || data.caption)) {
             this.captionElement = this.drawCaptionElement();
             children.push(this.captionElement);
         }
@@ -240,14 +242,6 @@ export default class Editorjs360MediaBlock implements BlockTool {
         return this.wrapperElement;
     }
 
-    private get EditorCSS() {
-        return {
-            block: "ce-block",
-            content: "ce-block__content",
-            redactor: "codex-editor__redactor",
-        }
-    }
-
     private get CSS() {
         return {
             wrapper: "cdx-3d-media",
@@ -255,6 +249,7 @@ export default class Editorjs360MediaBlock implements BlockTool {
             uploadButton: "cdx-3d-media-upload-button",
             cancelButton: "cdx-3d-media-cancel-button",
             loader: "cdx-3d-media-loader",
+            modelViewer: "cdx-3d-media-modelviewer",
             caption: "cdx-3d-media-caption",
             download: "cdx-3d-media-download",
             hiddenViewer: "cdx-3d-media-hidden-viewer",
@@ -467,7 +462,7 @@ export default class Editorjs360MediaBlock implements BlockTool {
 
     private drawUploadButton(message: string, selection: 'file' | 'files' | 'folder'): HTMLElement {
         const uploadButton = document.createElement('div');
-        uploadButton.classList.add(this.CSS.uploadButton);
+        uploadButton.classList.add(this.api.styles.button, this.CSS.uploadButton);
         uploadButton.insertAdjacentHTML('beforeend', /*html*/ UploadIcon);
         uploadButton.appendChild(document.createTextNode(this.api.i18n.t(message)));
 
@@ -538,7 +533,8 @@ export default class Editorjs360MediaBlock implements BlockTool {
 
     private drawModelViewer(data: Media3DData): HTMLElement {
         const viewerElement = document.createElement('model-viewer');
-        Object.assign(viewerElement.style, { width: '100%', height: '400px' }, this.config.viewerStyle);
+        viewerElement.classList.add(this.CSS.modelViewer);
+        this.applyViewerStyle(viewerElement);
         this.applyAttributes(viewerElement, { src: data.file.url, alt: this.api.i18n.t('A 3D model') }, data.attributes);
         viewerElement.addEventListener("error", (e) => this.handleViewerError(viewerElement, e));
         this.warnIfModelViewerIsMissing(viewerElement);
@@ -568,10 +564,18 @@ export default class Editorjs360MediaBlock implements BlockTool {
             onError: (error) => this.handleViewerError(renderer.element, error),
         });
         this.threejsRenderer = renderer;
-        Object.assign(renderer.element.style, this.config.viewerStyle);
+        this.applyViewerStyle(renderer.element);
         this.applyAttributes(renderer.element, { 'aria-label': this.api.i18n.t('A 3D model') }, data.attributes);
         renderer.start();
         return renderer.element;
+    }
+
+    private applyViewerStyle(element: HTMLElement) {
+        Object.entries(this.config.viewerStyle ?? {}).forEach(([name, value]) => {
+            // CSS variables cannot be assigned as properties
+            if (name.startsWith('--')) element.style.setProperty(name, String(value));
+            else Object.assign(element.style, { [name]: value });
+        });
     }
 
     private applyAttributes(element: HTMLElement, defaults: Record<string, string>, attributes: Record<string, any> = {}) {
@@ -579,7 +583,10 @@ export default class Editorjs360MediaBlock implements BlockTool {
         Object.entries(allAttributes).forEach(([name, value]) => {
             // Attributes come from saved data, which must not be able to run scripts
             if (/^on/i.test(name) || value === false || value === null || value === undefined) return;
-            element.setAttribute(name, value === true ? '' : String(value));
+            // These extend the styles of the viewer instead of replacing them
+            if (/^class$/i.test(name)) element.classList.add(...String(value).split(/\s+/).filter(Boolean));
+            else if (/^style$/i.test(name)) element.style.cssText += `;${value}`;
+            else element.setAttribute(name, value === true ? '' : String(value));
         });
     }
 
@@ -599,7 +606,7 @@ export default class Editorjs360MediaBlock implements BlockTool {
 
     private drawHiddenViewerPlaceholder(): HTMLElement {
         const placeholder = document.createElement('div');
-        placeholder.classList.add(this.CSS.hiddenViewer);
+        placeholder.classList.add(this.api.styles.button, this.CSS.hiddenViewer);
         placeholder.insertAdjacentHTML('beforeend', IconHidden);
         placeholder.appendChild(document.createTextNode(this.api.i18n.t('3D viewer is hidden. Click to show')));
         placeholder.addEventListener('click', () => this.setViewerHidden(false));
@@ -608,8 +615,7 @@ export default class Editorjs360MediaBlock implements BlockTool {
 
     private drawCaptionElement() {
         const captionElement = document.createElement('div');
-        captionElement.contentEditable = String(!this.readOnly);
-        captionElement.classList.add(this.CSS.caption);
+        captionElement.classList.add(this.api.styles.input, this.CSS.caption);
         captionElement.contentEditable = String(!this.readOnly);
         captionElement.innerText = this.data.caption || "";
         captionElement.addEventListener('input', (e) => {
@@ -631,7 +637,7 @@ export default class Editorjs360MediaBlock implements BlockTool {
 
         const downloadButton = document.createElement('a');
         downloadButton.href = this.data.file.url;
-        downloadButton.classList.add(this.CSS.download);
+        downloadButton.classList.add(this.api.styles.button, this.CSS.download);
         downloadButton.title = this.api.i18n.t('Download 3D model');
         downloadButton.setAttribute('download', '');
         downloadButton.insertAdjacentHTML('beforeend', DownloadIcon);

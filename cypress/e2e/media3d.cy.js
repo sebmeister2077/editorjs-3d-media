@@ -215,16 +215,29 @@ describe('viewer', () => {
     const glb = { file: { url: 'https://example.com/a.glb', extension: 'glb' }, viewer: 'modelviewer', caption: '' }
 
     it('applies viewerStyle and attributes, without allowing scripts', () => {
-        const attributes = { 'auto-rotate': false, poster: 'p.jpg', onclick: 'window.hacked = true' }
+        const attributes = { 'auto-rotate': false, poster: 'p.jpg', onclick: 'window.hacked = true', class: 'mine', style: 'opacity: 0.5' }
         const file = { url: 'https://example.com/a.glb?"><img src=x>', extension: 'glb' }
-        setup({ config: { viewerStyle: { height: '123px' } }, data: { ...glb, file, attributes } })
+        setup({ config: { viewerStyle: { height: '123px', '--poster-color': 'red' } }, data: { ...glb, file, attributes } })
         cy.get('model-viewer').should(([viewer]) => {
             expect(viewer.style.height).to.equal('123px')
+            expect(viewer.style.getPropertyValue('--poster-color')).to.equal('red')
+            expect(viewer.style.opacity).to.equal('0.5')
+            expect([...viewer.classList]).to.include.members(['mine', 'cdx-3d-media-modelviewer'])
             expect(viewer.getAttribute('poster')).to.equal('p.jpg')
             expect(viewer.getAttribute('src')).to.equal(file.url)
             expect(viewer.hasAttribute('auto-rotate')).to.equal(false)
             expect(viewer.hasAttribute('onclick')).to.equal(false)
         })
+    })
+
+    it('only shows an empty caption while editing', () => {
+        setup({ data: glb })
+        cy.get('.cdx-3d-media-caption')
+        setup({ data: glb, readOnly: true })
+        cy.get('model-viewer')
+        cy.get('.cdx-3d-media-caption').should('not.exist')
+        setup({ data: { ...glb, caption: 'My model' }, readOnly: true })
+        cy.contains('.cdx-3d-media-caption', 'My model')
     })
 
     it('keeps blocks saved without a viewer', () => {
@@ -274,5 +287,33 @@ describe('viewer', () => {
                 expect(onDownload).to.be.calledOnce
                 expect(onDownload.firstCall.args[0].file).to.deep.equal(glb.file)
             })
+    })
+})
+
+describe('editor styles', () => {
+    it('follows the theme of the editor, whichever styles load first', () => {
+        const addTheme = (position) =>
+            cy.window().then((win) => {
+                const style = win.document.createElement('style')
+                style.textContent = '.codex-editor .cdx-button { background: rgb(1, 2, 3); color: rgb(4, 5, 6) }'
+                win.document.head[position](style)
+            })
+        const expectThemed = () =>
+            cy.get('.cdx-3d-media-upload-button').should(([button]) => {
+                const styleOf = (element) => button.ownerDocument.defaultView.getComputedStyle(element)
+                expect(styleOf(button).backgroundColor).to.equal('rgb(1, 2, 3)')
+                expect(styleOf(button.querySelector('path')).fill).to.equal('rgb(4, 5, 6)')
+                expect(styleOf(button.querySelector('path')).stroke).to.equal('none')
+                expect(styleOf(button.querySelector('svg')).margin).to.equal('0px')
+            })
+        setup({ data: {} })
+        addTheme('prepend')
+        expectThemed()
+        // Move the styles of the tool before those of the editor
+        cy.document().then(({ head }) => {
+            const toolStyle = [...head.querySelectorAll('style')].find((style) => style.textContent.includes('.cdx-3d-media-upload-button'))
+            head.prepend(toolStyle)
+        })
+        expectThemed()
     })
 })
