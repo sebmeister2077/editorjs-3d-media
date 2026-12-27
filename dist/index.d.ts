@@ -1,10 +1,10 @@
-import { BlockTool, PasteEvent, PasteConfig, ToolboxConfig } from '@editorjs/editorjs';
-import { BlockToolConstructorOptions } from '@editorjs/editorjs/types/tools';
+import type { BlockTool, PasteEvent, PasteConfig, ToolboxConfig } from '@editorjs/editorjs';
+import type { BlockToolConstructorOptions, MenuConfig } from '@editorjs/editorjs/types/tools';
 import './index.css';
 export type Media3DData<Attributes extends Record<string, any> = {}, Type extends "threejs" | "modelviewer" | undefined = undefined> = {
     caption: string;
     /**
-     * Additional attributes to add to the 3D viewer element
+     * Additional attributes to add to the 3D viewer element. Use `false` to remove a default one (ex `{ 'auto-rotate': false }`)
      */
     attributes?: Attributes;
     secondaryFiles?: FileUrl[];
@@ -19,7 +19,7 @@ type ThreeJSData = {
 } & {
     viewer: 'threejs';
 };
-type Viewer = 'threejs' | 'modelviewer';
+export type Viewer = 'threejs' | 'modelviewer';
 export type Media3DConfig = Partial<Media3DLocalConfig>;
 export type Media3DLocalConfig<Attributes = {}> = {
     /** Custom styles for 3D viewer element
@@ -28,26 +28,37 @@ export type Media3DLocalConfig<Attributes = {}> = {
     viewerStyle?: Partial<CSSStyleDeclaration>;
     /**
      * Allowed 3d model extensions, without dot. Their respective extra asset extensions will be automatically detected and allowed.
-     * @example ['glb','gltf','usdz','obj','mtl','fbx','3mf']
+     * Supported: glb, gltf, obj, fbx, stl, 3mf and usdz (experimental). All except glb and gltf are displayed with threejs.
+     * @example ['glb','gltf','obj','fbx','stl','3mf']
      * @default ['glb']
      */
     formatsAllowed: string[];
     /**
-     * Function to upload file to server. Must return object with url and viewer type.
-     * Optionally can return other attributes to add to the 3D viewer element.
+     * Preferred viewer, used for pasted urls and when `uploadFiles` does not return one.
+     * Formats which the preferred viewer cannot display use the other viewer.
+     * @default 'modelviewer'
+     */
+    viewer?: Viewer;
+    /**
+     * Function to upload files to server. Must return the url of the main file.
+     * Optionally can return the viewer type and other attributes to add to the 3D viewer element.
      */
     uploadFiles?(mainFile: File, secondaryFiles: File[]): Promise<{
         mainFile: FileUrl;
-        viewer: Viewer;
+        /**
+         * Viewer to display the model with. Chosen based on the file format if omitted.
+         */
+        viewer?: Viewer;
         /**
          * Secondary files required for the 3D model (like .mtl for .obj, .jpgs). This is usually textures and material files.
-         * Note: These files usually need to be in the same directory as the main 3D model file to work correctly. Or you'd have to adjust the paths in the 3D model file accordingly (Read doc examples).
+         * The threejs viewer finds them by `name`, or by the file name in the url if there is no name.
+         * The modelviewer viewer ignores them: keep the relative paths between files on your server, or adjust the paths in the .gltf file.
          */
         secondaryFiles?: FileUrl[];
         /**
          * Other attributes to add to the 3D viewer element
          * modelviewer docs: https://modelviewer.dev/docs/
-         * @example for modelviewer { posterUrl: 'path/to/poster.jpg', iosSrcUrl: 'path/to/model.usdz' }
+         * @example for modelviewer { poster: 'path/to/poster.jpg', 'ios-src': 'path/to/model.usdz' }
         */
         otherAttributes?: Attributes;
     }>;
@@ -72,13 +83,23 @@ export type Media3DLocalConfig<Attributes = {}> = {
       */
     autoOpenFilePicker?: boolean;
     /**
-     * Enable download button for 3D models
+     * Enable download button for 3D models. The button is only displayed in read-only mode.
      * @default false
     */
     enableDownload: boolean;
     /**
-     * Prepare threejs import before it's used in viewer. Useful for optimization.
-     * This is useful in case you dont want to use threejs at all or dont have it installed.
+     * Custom action for the download button, replaces the default download of the main file.
+     */
+    onDownload?(data: Media3DData): void;
+    /**
+     * Start with the 3D viewers hidden while editing, to keep documents with many models fast.
+     * Each viewer can be shown or hidden from the block settings menu.
+     * @default false
+     */
+    hideViewerInEditMode?: boolean;
+    /**
+     * Allow importing threejs, which only happens when a model needs it.
+     * Set to false in case you dont want to use threejs at all.
      * @example
      * prepareThreejsImport: true will dynamically import threejs when needed.
      * prepareThreejsImport: false will disable threejs viewer.
@@ -93,6 +114,11 @@ export type FileUrl = {
      * e.g. 'glb', 'gltf', 'usdz' , 'jpg', 'png'
      */
     extension: string;
+    /**
+     * Name or relative path the 3D model uses to reference this file, e.g. 'textures/wood.png'.
+     * Only needed for secondary files when the url does not end with the original file name.
+     */
+    name?: string;
 };
 export default class Editorjs360MediaBlock implements BlockTool {
     private _data;
@@ -105,6 +131,12 @@ export default class Editorjs360MediaBlock implements BlockTool {
     private _isFirstRender;
     private _filePickerTimeoutId;
     private _autoOpenPickerTimeoutMs;
+    private _modelViewerMissingTimeoutMs;
+    private threejsRenderer;
+    private isViewerHidden;
+    /** The user is choosing another model. The current one stays saved until the new one is uploaded */
+    private isReplacing;
+    private isDestroyed;
     constructor({ data, config, api, readOnly, block }: BlockToolConstructorOptions<Media3DData, Media3DLocalConfig>);
     static get isReadOnlySupported(): boolean;
     get isInline(): boolean;
@@ -115,17 +147,32 @@ export default class Editorjs360MediaBlock implements BlockTool {
     render(): HTMLElement | Promise<HTMLElement>;
     private get EditorCSS();
     private get CSS();
-    private get main3DFileExtensions();
+    renderSettings(): MenuConfig;
     validate(blockData: Media3DData): boolean;
     static get pasteConfig(): PasteConfig | undefined;
     onPaste?(event: PasteEvent): void;
-    destroy?(): void;
+    destroy(): void;
+    private cancelAutoOpenPicker;
+    private disposeThreejsRenderer;
+    private setViewerHidden;
+    private setReplacing;
+    private getFileExtension;
+    private showError;
     private handleFilesSelected;
-    private get formatExtraAssetsMap();
-    private renderUploadButton;
+    private renderUploadButtons;
+    private drawCancelReplaceButton;
+    private drawUploadButton;
     private renderLoadingElement;
+    private drawViewer;
+    private drawModelViewer;
+    /** Without the library <model-viewer> is an unknown element, which displays nothing */
+    private warnIfModelViewerIsMissing;
+    private drawThreejsViewer;
+    private applyAttributes;
+    private handleViewerError;
+    private drawErrorElement;
+    private drawHiddenViewerPlaceholder;
     private drawCaptionElement;
     private drawDownloadButton;
-    private verify3DViewer;
 }
 export {};

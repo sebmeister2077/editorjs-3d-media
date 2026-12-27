@@ -22,8 +22,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
+  test:
+    uses: ./.github/workflows/test.yml
+
   deploy:
+    needs: test
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -31,6 +34,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      # Deploy the bundle that was just built and tested, the committed one may be outdated
+      - name: Download bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

@@ -1,0 +1,10 @@
+const { defineConfig } = require('cypress')
+
+module.exports = defineConfig({
+    video: false,
+    screenshotOnRunFailure: false,
+    e2e: {
+        supportFile: false,
+        specPattern: 'cypress/e2e/**/*.cy.js',
+    },
+})

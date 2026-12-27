@@ -1,11 +1,12 @@
 {
     "name": "editorjs-3d-media",
-    "version": "0.0.1",
-    "description": "EditorJS block to display 3d objects in various formats (gltf, glb).",
+    "version": "0.1.0",
+    "description": "EditorJS block to display 3d objects in various formats (glb, gltf, obj, fbx, stl, 3mf).",
     "scripts": {
         "build": "webpack --mode production",
         "build:dev": "webpack --mode development --watch --output-filename=dev-build.js",
-        "cypress": " cypress open"
+        "cypress": "cypress open",
+        "test": "webpack --mode production && cypress run"
     },
     "devDependencies": {
         "@babel/core": "^7.25.2",
@@ -28,6 +29,14 @@
     "dependencies": {
         "@codexteam/icons": "^0.3.3"
     },
+    "peerDependencies": {
+        "three": ">=0.179.0"
+    },
+    "peerDependenciesMeta": {
+        "three": {
+            "optional": true
+        }
+    },
     "main": "./dist/bundle.js",
     "types": "./dist/index.d.ts",
     "files": [
@@ -43,7 +52,11 @@
         "3d",
         "3d model",
         "gltf",
-        "glb"
+        "glb",
+        "obj",
+        "fbx",
+        "stl",
+        "3mf"
     ],
     "repository": {
         "type": "git",

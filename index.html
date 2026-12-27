@@ -4,7 +4,7 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Test editorjs 360 media</title>
-        <script src="https://cdn.jsdelivr.net/npm/@editorjs/editorjs@2.27"></script>
+        <script src="https://cdn.jsdelivr.net/npm/@editorjs/editorjs@2.30"></script>
         <script src="https://cdn.jsdelivr.net/npm/@editorjs/image"></script>
 
         <script>
@@ -24,6 +24,15 @@
             document.head.appendChild(script)
         </script>
 
+        <!-- Only downloaded when a model needs the threejs viewer -->
+        <script type="importmap">
+            {
+                "imports": {
+                    "three": "https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js",
+                    "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"
+                }
+            }
+        </script>
         <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
 
         <link rel="stylesheet" href="index.css" />
@@ -55,77 +64,40 @@
                     //     borderRadius: '8px',
                     //     backgroundColor: '#f0f0f0',
                     // },
-                    formatsAllowed: ['glb', 'gltf', 'obj'],
+                    formatsAllowed: ['glb', 'gltf', 'obj', 'fbx', 'stl', '3mf', 'usdz'],
                     enableDownload: true,
                     /**
-                     * TODO add this in documentation
-                     * Function to handle file uploads
-                     * For any 3d format that requires relative files& textures, you should either preserve the relative paths in your upload solution using file.webkitRelativePath
-                     * or modify the 3D file to point to the uploaded files as shown in the example below for glTF files. (Since i am using browser local URLs here, I don't have relative paths support )
+                     * Creates temporary browser urls instead of uploading to a server.
+                     * These lose the original file names, so `name` tells the threejs viewer which file is which.
+                     * modelviewer needs the paths inside .gltf files to be replaced instead.
                      * @param {File} mainFile The main 3D model file (glb, gltf, obj, etc.)
                      * @param {File[]} secondaryFiles Additional files (textures, bin files, images, etc.)
                      */
                     async uploadFiles(mainFile, secondaryFiles) {
-                        console.log('🚀 ~ getConfig ~ secondaryFiles:', secondaryFiles)
-                        console.log('🚀 ~ getConfig ~ mainFile:', mainFile)
-                        const isSingleFileObject = secondaryFiles.length === 0
-                        if (!isSingleFileObject) {
-                            const mainCommonFolderName = mainFile.webkitRelativePath
-                                ? mainFile.webkitRelativePath.replace(/\/[^\/]*$/, '')
-                                : ''
-                            const fileMap = new Map()
-                            for (const file of secondaryFiles) {
-                                const url = URL.createObjectURL(file)
-                                fileMap.set(file.webkitRelativePath?.replace(mainCommonFolderName + '/', '') || file.name, url)
+                        const folder = mainFile.webkitRelativePath.replace(/[^/]*$/, '')
+                        const toFileUrl = (file, content = file) => ({
+                            url: URL.createObjectURL(content),
+                            extension: file.name.split('.').pop().toLowerCase(),
+                            name: (file.webkitRelativePath || file.name).replace(folder, ''),
+                        })
+
+                        const uploadedSecondaryFiles = secondaryFiles.map((file) => toFileUrl(file))
+                        let mainContent = mainFile
+                        if (mainFile.name.toLowerCase().endsWith('.gltf')) {
+                            const gltf = JSON.parse(await mainFile.text())
+                            for (const resource of [...(gltf.buffers ?? []), ...(gltf.images ?? [])]) {
+                                const path = decodeURIComponent(resource.uri ?? '')
+                                const uploadedFile = uploadedSecondaryFiles.find((file) => file.name === path)
+                                if (uploadedFile) resource.uri = uploadedFile.url
                             }
+                            mainContent = new Blob([JSON.stringify(gltf)], { type: 'model/gltf+json' })
+                        }
 
-                            const gltfFile = mainFile
-                            const gltfText = await gltfFile.text()
-                            const gltfJson = JSON.parse(gltfText)
-                            for (const buffer of gltfJson.buffers) {
-                                buffer.uri = fileMap.get(buffer.uri)
-                            }
-                            for (const image of gltfJson.images) {
-                                image.uri = fileMap.get(image.uri)
-                            }
-
-                            const newGltfBlob = new Blob([JSON.stringify(gltfJson)], { type: 'model/gltf+json' })
-                            const gltfUrl = URL.createObjectURL(newGltfBlob)
-
-                            // Your file uploading logic here
-                            const extension = mainFile.name.split('.').pop().toLowerCase()
-
-                            return new Promise((resolve) => {
-                                setTimeout(() => {
-                                    resolve({
-                                        mainFile: {
-                                            url: gltfUrl,
-                                            extension,
-                                        },
-                                        secondaryFiles: Array.from(fileMap).map(([name, url]) => ({
-                                            url,
-                                            extension: name.split('.').pop().toLowerCase(),
-                                        })),
-                                        viewer: 'modelviewer', //'threejs', // or 'modelviewer'
-                                    })
-                                }, 1500)
-                            })
-                        } else {
-                            // Single file object upload example (glb, fbx, etc.)
-                            const mainFileUrl = URL.createObjectURL(mainFile)
-                            const extension = mainFile.name.split('.').pop().toLowerCase()
-                            return new Promise((resolve) => {
-                                setTimeout(() => {
-                                    resolve({
-                                        mainFile: {
-                                            url: mainFileUrl,
-                                            extension,
-                                        },
-                                        secondaryFiles: [],
-                                        viewer: 'modelviewer', //'threejs', // or 'modelviewer'
-                                    })
-                                }, 1500)
-                            })
+                        // Simulate the upload time
+                        await new Promise((resolve) => setTimeout(resolve, 1500))
+                        return {
+                            mainFile: toFileUrl(mainFile, mainContent),
+                            secondaryFiles: uploadedSecondaryFiles,
                         }
                     },
                 }

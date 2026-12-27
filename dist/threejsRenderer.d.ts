@@ -1,12 +1,22 @@
-import { API } from '@editorjs/editorjs';
-import { FileUrl, Media3DLocalConfig } from '.';
+import type { FileUrl } from '.';
+type ThreejsRendererOptions = {
+    file: FileUrl;
+    secondaryFiles: FileUrl[];
+    onError(error: unknown): void;
+};
+/**
+ * Displays a model with three.js inside `element`.
+ * Follows the <model-viewer> attributes `auto-rotate`, `camera-controls` and `autoplay` when they are present on `element`.
+ */
 export declare class ThreejsRenderer {
-    private api;
-    private config;
-    constructor({ api, config }: {
-        api: API;
-        config: Media3DLocalConfig;
-    });
-    private get CSS();
-    renderViewerFormat(mainFile: FileUrl, secondaryFiles: FileUrl[]): HTMLElement;
+    readonly element: HTMLElement;
+    private readonly options;
+    private disposed;
+    private cleanups;
+    constructor(options: ThreejsRendererOptions);
+    start(): Promise<void>;
+    dispose(): void;
+    private runCleanups;
+    private display;
 }
+export {};
