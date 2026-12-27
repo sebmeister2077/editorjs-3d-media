@@ -439,7 +439,13 @@ export default class Editorjs360MediaBlock implements BlockTool {
             : [this.drawUploadButton('Select 3D model file', 'file')];
         if (autoOpenPicker) {
             this._filePickerTimeoutId = setTimeout(() => {
-                buttons[0].click();
+                // The editor calls onPaste in an idle callback, which is late on a busy page.
+                // Idle callbacks run in order, so by now queueing one guarantees that onPaste could cancel this.
+                window.requestIdleCallback(() => {
+                    if (this._filePickerTimeoutId === null) return;
+                    this._filePickerTimeoutId = null;
+                    buttons[0].click();
+                });
             }, this._autoOpenPickerTimeoutMs);
         }
 

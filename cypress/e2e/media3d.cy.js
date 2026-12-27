@@ -189,6 +189,20 @@ describe('paste', () => {
         cy.get('.cdx-3d-media-threejs canvas')
     })
 
+    it('does not open the file picker for pasted urls when the page is busy', () => {
+        setup({ config: { autoOpenFilePicker: true } })
+        cy.window().then((win) => {
+            cy.spy(win.HTMLInputElement.prototype, 'click').as('openPicker')
+            // The editor passes the pasted url to the block once the browser is idle
+            win.requestIdleCallback = (callback) => win.setTimeout(callback, 600)
+        })
+        paste('https://example.com/a.glb')
+        cy.get('model-viewer')
+        cy.wait(1000)
+        cy.get('@openPicker').should('not.have.been.called')
+        cy.window().then((win) => win.editor.blocks.insert('media3d'))
+        cy.get('@openPicker').should('have.been.calledOnce')
+    })
     it('rejects formats which are not allowed', () => {
         setup()
         paste('https://example.com/a.stl')
